@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Emotion Analysis</title>
+    <style>
+        :root { --bg:#0f172a; --panel:#111827; --text:#e5e7eb; --muted:#9ca3af; --primary:#22c55e; --danger:#ef4444; --warn:#f59e0b; }
+        * { box-sizing: border-box; }
+        body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji","Segoe UI Emoji"; background:var(--bg); color:var(--text); }
+        .container { max-width: 880px; margin: 48px auto; padding: 0 16px; }
+        .card { background: var(--panel); border:1px solid #1f2937; border-radius: 12px; padding: 20px; }
+        h1 { margin: 0 0 12px; font-size: 24px; }
+        p.desc { margin: 0 0 16px; color: var(--muted); }
+        textarea { width: 100%; min-height: 140px; background:#0b1220; color:var(--text); border:1px solid #1f2937; border-radius:10px; padding:12px; resize: vertical; }
+        .row { display:flex; gap:12px; align-items:center; margin-top:12px; }
+        button { background:#2563eb; color:white; border:none; border-radius:10px; padding:10px 14px; cursor:pointer; font-weight:600; }
+        button:disabled { opacity:.6; cursor:not-allowed; }
+        .result { margin-top:16px; padding:12px; border-radius:10px; background:#0b1220; border:1px solid #1f2937; }
+        .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-weight:700; font-size:12px; }
+        .positive { background: rgba(34,197,94,.15); color:#22c55e; border:1px solid rgba(34,197,94,.35); }
+        .neutral { background: rgba(245,158,11,.15); color:#f59e0b; border:1px solid rgba(245,158,11,.35); }
+        .negative { background: rgba(239,68,68,.15); color:#ef4444; border:1px solid rgba(239,68,68,.35); }
+        .muted { color: var(--muted); font-size: 12px; }
+        .footer { margin-top: 16px; color: var(--muted); font-size: 12px; text-align: right; }
+    </style>
+    <script>
+        async function predict() {
+            const text = document.getElementById('text').value.trim();
+            const btn = document.getElementById('btn');
+            const out = document.getElementById('out');
+            out.innerHTML = '';
+            if (!text) { out.innerHTML = '<div class="muted">Lütfen bir metin giriniz.</div>'; return; }
+            btn.disabled = true; btn.textContent = 'Tahmin ediliyor...';
+            try {
+                const res = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text })
+                });
+                if (!res.ok) { throw new Error('İstek başarısız: ' + res.status); }
+                const data = await res.json();
+                const raw = (data.label || '').toLowerCase();
+                const prob = data.probability;
+                const cls = raw === 'positive' ? 'positive' : (raw === 'neutral' ? 'neutral' : (raw === 'negative' ? 'negative' : 'neutral'));
+                const display = raw === 'positive' ? 'Pozitif' : (raw === 'neutral' ? 'Nötr' : (raw === 'negative' ? 'Negatif' : 'Diğer'));
+                out.innerHTML = `<div class="result"><span class="badge ${cls}">${display}</span>${prob!=null?` <span class="muted">(p=${prob.toFixed(3)})</span>`:''}</div>`;
+            } catch (e) {
+                out.innerHTML = `<div class="result"><span class="badge negative">Hata</span> <span class="muted">${e.message}</span></div>`;
+            } finally {
+                btn.disabled = false; btn.textContent = 'Analiz Et';
+            }
+        }
+    </script>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';">
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h1>Emotion Analysis</h1>
+        <p class="desc">Metni girin, model tahminini göstersin.</p>
+        <textarea id="text" placeholder="Örn. I love this product!"></textarea>
+        <div class="row">
+            <button id="btn" onclick="predict()">Analiz Et</button>
+            <span class="muted">Çıktı: negative / neutral / positive</span>
+        </div>
+        <div id="out"></div>
+        <div class="footer">v1.0.0</div>
+    </div>
+</div>
+</body>
+</html>
